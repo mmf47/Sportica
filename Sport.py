@@ -5,3 +5,7 @@ class Sport:
         """Creates a sport with its ID and name."""
         self.sportID = sportID
         self.name = name
+
+    def getName(self):
+        """Returns the sport name."""
+        return self.name
