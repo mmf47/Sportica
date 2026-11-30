@@ -1,21 +1,21 @@
+
 from datetime import datetime
 from typing import Optional
 
 
 class Booking:
-    def __init__(
-        self,
-        booking_id: int,
-        athlete_id: int,
-        slot_id: int
-    ):
-        self.booking_id = booking_id
-        self.athlete_id = athlete_id
-        self.slot_id = slot_id
+    def __init__(self, bookingID: int, athleteID: int, slotID: int):
+        """
+        Initialize a booking with its ID, athlete ID, and reserved time slot.
+        Set the creation time, initial status, and cancellation time.
+        """
+        self.bookingID = bookingID
+        self.athleteID = athleteID
+        self.slotID = slotID
 
-        self.created_at = datetime.now()
+        self.createdAt = datetime.now()
         self.status = "confirmed"
-        self.cancelled_at: Optional[datetime] = None
+        self.cancelledAt: Optional[datetime] = None
 
     def cancel(self):
         """Cancel the booking and record the cancellation time."""
@@ -23,24 +23,24 @@ class Booking:
             return False
 
         self.status = "cancelled"
-        self.cancelled_at = datetime.now()
+        self.cancelledAt = datetime.now()
         return True
 
-    def is_cancelled(self):
+    def isCancelled(self):
         """Check whether the booking has been cancelled."""
         return self.status == "cancelled"
 
-    def is_active(self):
+    def isActive(self):
         """Check whether the booking is still active."""
         return self.status == "confirmed"
 
-    def get_details(self):
+    def getDetails(self):
         """Return the booking information."""
         return {
-            "bookingID": self.booking_id,
-            "athleteID": self.athlete_id,
-            "slotID": self.slot_id,
-            "createdAt": self.created_at,
+            "bookingID": self.bookingID,
+            "athleteID": self.athleteID,
+            "slotID": self.slotID,
+            "createdAt": self.createdAt,
             "status": self.status,
-            "cancelledAt": self.cancelled_at
+            "cancelledAt": self.cancelledAt
         }
