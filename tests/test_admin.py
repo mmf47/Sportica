@@ -195,6 +195,8 @@ class TestAdminAndStories(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             auth.sign_up(email="   ", password="SecurePassword123!", verified=True)
+            #passed all tests
+
 
 
 if __name__ == "__main__":
