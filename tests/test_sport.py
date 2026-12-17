@@ -1,10 +1,9 @@
-
 import pytest
 
 from Sport import Sport
 
 
-# RAMM: Sport management
+# Sport class tests
 # BB-01: Create a sport with valid information.
 @pytest.mark.parametrize("sport_id, name", [
     (1, "Football"),
@@ -21,22 +20,21 @@ def test_create_sport(sport_id, name):
     assert sport.name == name
 
 
-# RAMM: Sport management
-# BB-02: Check that different sport names are stored correctly.
+# BB-02: Check that getName returns the correct sport name.
 @pytest.mark.parametrize("name", [
     "Football",
     "Basketball",
     "Tennis",
-    "Volleyball"
+    "Volleyball",
+    "Padel"
 ])
-def test_sport_names(name):
+def test_get_name(name):
 
     sport = Sport(1, name)
 
-    assert sport.name == name
+    assert sport.getName() == name
 
 
-# RAMM: Sport management
 # BB-03: Check that different sport IDs are stored correctly.
 @pytest.mark.parametrize("sport_id", [
     1,
@@ -44,51 +42,52 @@ def test_sport_names(name):
     25,
     100
 ])
-def test_sport_ids(sport_id):
+def test_sport_id(sport_id):
 
     sport = Sport(sport_id, "Football")
 
     assert sport.sportID == sport_id
 
 
-# RAMM: Sport management
-# BB-04: Check that an empty sport name is stored.
+# BB-04: Check that an empty sport name is stored correctly.
 def test_empty_sport_name():
 
     sport = Sport(1, "")
 
-    assert sport.name == ""
+    assert sport.getName() == ""
 
 
-# RAMM: Sport management
-# BB-05: Check that missing information causes an error.
-def test_missing_name():
-
-    with pytest.raises(TypeError):
-        Sport(1)
-
-
-# RAMM: Sport management
-# BB-06: Check that missing information causes an error.
-def test_missing_information():
-
-    with pytest.raises(TypeError):
-        Sport()
-
-
-# RAMM: Sport management
-# BB-07: Check that two different sports store their own information.
+# BB-05: Check that two different sports keep their own information.
 def test_multiple_sports():
 
     sport1 = Sport(1, "Football")
     sport2 = Sport(2, "Basketball")
 
     assert sport1.sportID == 1
-    assert sport1.name == "Football"
+    assert sport1.getName() == "Football"
 
     assert sport2.sportID == 2
-    assert sport2.name == "Basketball"
+    assert sport2.getName() == "Basketball"
 
 
-# All tests check the creation of sports and the storage of their IDs
-# and names. No defects are assumed until the tests are actually run.
+# BB-06: Check that changing one sport name does not change another.
+def test_independent_sports():
+
+    sport1 = Sport(1, "Football")
+    sport2 = Sport(2, "Tennis")
+
+    sport1.name = "Basketball"
+
+    assert sport1.getName() == "Basketball"
+    assert sport2.getName() == "Tennis"
+
+
+# BB-07: Check that a missing sport name causes an error.
+def test_missing_name():
+
+    with pytest.raises(TypeError):
+        Sport(1)
+
+
+# All tests check sport creation, ID storage, name storage,
+# name retrieval and the independence of different Sport objects.
