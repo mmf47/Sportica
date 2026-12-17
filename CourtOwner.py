@@ -25,6 +25,8 @@ class CourtOwner:
             raise ValueError("Court was not added: ownership proof is required.")
         if len(self.courts) >= MAX_COURTS_PER_OWNER:
             raise ValueError("Maximum number of courts per owner reached.")
+        if courtId in self.courts:
+            raise ValueError("Court with this ID already exists.")
         if hourlyPrice < MIN_HOURLY_PRICE or hourlyPrice > MAX_HOURLY_PRICE:
             raise ValueError("Hourly price is outside allowed limits.")
         self.courts[courtId] = {
