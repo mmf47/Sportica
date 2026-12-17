@@ -91,3 +91,4 @@ def test_missing_name():
 
 # All tests check sport creation, ID storage, name storage,
 # name retrieval and the independence of different Sport objects.
+#passed every test.
