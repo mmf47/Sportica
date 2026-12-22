@@ -1,4 +1,5 @@
 """Unit tests for the CourtOwner class (user stories RAMM-02 and RAMM-06)."""
+from __future__ import annotations
 from typing import Literal
 
 import pytest

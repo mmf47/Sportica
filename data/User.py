@@ -19,7 +19,6 @@ class User:
         return {
             "userId": self.userId,
             "name": self.name,
-            "email": self.email,
-            "isVerified": self.isVerified
-        }
+            "email": self.email
+        }   
 
