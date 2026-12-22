@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from dataclasses import dataclass, field
 
-from Admin import (
+from data.Admin import (
     Admin,
     CourtSubmission,
     InMemoryAuditLogRepository,

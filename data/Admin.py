@@ -1,3 +1,4 @@
+
 """Administrative moderation and court verification for Sportica."""
 
 from __future__ import annotations
@@ -34,7 +35,9 @@ class ModerationRecord:
     court_id: str
     action: ModerationAction
     reason: str = ""
-    reviewed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    reviewed_at: datetime = field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
 
 
 class CourtLocationVerifier(Protocol):
@@ -62,7 +65,6 @@ class BasicCourtLocationVerifier:
     """Checks that a court specifies a non-empty location."""
 
     def verify_location(self, court: CourtSubmission) -> bool:
-        """Return True when a location string is present."""
         return bool(court.location and court.location.strip())
 
 
@@ -70,7 +72,6 @@ class BasicOwnershipProofVerifier:
     """Checks that ownership proof is provided."""
 
     def verify_ownership(self, court: CourtSubmission) -> bool:
-        """Return True when ownership proof is present."""
         return bool(court.ownership_proof and court.ownership_proof.strip())
 
 
@@ -81,11 +82,9 @@ class InMemoryAuditLogRepository:
         self._records: list[ModerationRecord] = []
 
     def save(self, record: ModerationRecord) -> None:
-        """Append a moderation record to the log."""
         self._records.append(record)
 
     def list_records(self) -> list[ModerationRecord]:
-        """Return a copy of all recorded moderation actions."""
         return list(self._records)
 
 
@@ -99,7 +98,7 @@ class CourtReviewPolicy(ABC):
         location_verifier: CourtLocationVerifier,
         ownership_verifier: OwnershipProofVerifier,
     ) -> bool:
-        """Return True if the court meets approval criteria."""
+        pass
 
 
 class StandardCourtReviewPolicy(CourtReviewPolicy):
@@ -111,10 +110,10 @@ class StandardCourtReviewPolicy(CourtReviewPolicy):
         location_verifier: CourtLocationVerifier,
         ownership_verifier: OwnershipProofVerifier,
     ) -> bool:
-        """Verify court location and ownership before approval."""
-        return location_verifier.verify_location(
-            court
-        ) and ownership_verifier.verify_ownership(court)
+        return (
+            location_verifier.verify_location(court)
+            and ownership_verifier.verify_ownership(court)
+        )
 
 
 class Admin:
@@ -133,12 +132,16 @@ class Admin:
         self.admin_id = admin_id
         self.email = email
         self.is_active = is_active
-        self._location_verifier = location_verifier or BasicCourtLocationVerifier()
+        self._location_verifier = (
+            location_verifier or BasicCourtLocationVerifier()
+        )
         self._ownership_verifier = (
             ownership_verifier or BasicOwnershipProofVerifier()
         )
         self._review_policy = review_policy or StandardCourtReviewPolicy()
-        self._audit_repository = audit_repository or InMemoryAuditLogRepository()
+        self._audit_repository = (
+            audit_repository or InMemoryAuditLogRepository()
+        )
 
     def review_court(
         self,
@@ -146,29 +149,38 @@ class Admin:
         approve: bool,
         reason: str = "",
     ) -> tuple[CourtSubmission, ModerationRecord]:
-        """Approve or reject a court submission and record the decision."""
+
         if not self.is_active:
-            raise PermissionError("Inactive admin cannot perform moderation.")
+            raise PermissionError(
+                "Inactive admin cannot perform moderation."
+            )
 
         approved = approve and self._review_policy.can_approve(
             court,
             self._location_verifier,
             self._ownership_verifier,
         )
+
         action = (
-            ModerationAction.APPROVE if approved else ModerationAction.REJECT
+            ModerationAction.APPROVE
+            if approved
+            else ModerationAction.REJECT
         )
+
         updated_court = CourtSubmission(
             court_id=court.court_id,
             location=court.location,
             ownership_proof=court.ownership_proof,
             is_approved=approved,
         )
+
         record = ModerationRecord(
             admin_id=self.admin_id,
             court_id=court.court_id,
             action=action,
             reason=reason,
         )
+
         self._audit_repository.save(record)
+
         return updated_court, record

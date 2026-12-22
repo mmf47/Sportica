@@ -2,7 +2,7 @@
 import pytest
 from datetime import datetime
 
-from Booking import Booking
+from data.Booking import Booking
 
 
 # RAMM-03: Player cancels a booking
