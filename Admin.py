@@ -1,174 +1,201 @@
-"""Administrative moderation and court verification for Sportica."""
+"""Black-box unit tests (BB_1..BB_8) for Admin and stories RAMM-01, RAMM-02, RAMM-05."""
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+import unittest
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
-from typing import Protocol
+
+from Admin import (
+    Admin,
+    CourtSubmission,
+    InMemoryAuditLogRepository,
+    ModerationAction,
+)
 
 
-class ModerationAction(str, Enum):
-    """Supported administrative moderation actions."""
-
-    APPROVE = "approve"
-    REJECT = "reject"
-
-
-@dataclass(frozen=True)
-class CourtSubmission:
-    """Data required to review a newly submitted court."""
+@dataclass
+class CourtSchedule:
+    """Black-box system interface stub for viewing available court booking times."""
 
     court_id: str
-    location: str
-    ownership_proof: str
-    is_approved: bool = False
+    available_slots: list[str] = field(default_factory=list)
+
+    def view_available_times(self) -> list[str] | str:
+        """Return available booking slots or a no-available-times message."""
+        if not self.available_slots:
+            return "no available times"
+        return list(self.available_slots)
 
 
-@dataclass(frozen=True)
-class ModerationRecord:
-    """Audit entry for a completed admin review."""
-
-    admin_id: str
-    court_id: str
-    action: ModerationAction
-    reason: str = ""
-    reviewed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-
-
-class CourtLocationVerifier(Protocol):
-    """Interface for checking whether a court's location is valid."""
-
-    def verify_location(self, court: CourtSubmission) -> bool:
-        """Return True if the court's claimed location is valid."""
-
-
-class OwnershipProofVerifier(Protocol):
-    """Interface for checking ownership proof of a court."""
-
-    def verify_ownership(self, court: CourtSubmission) -> bool:
-        """Return True if ownership proof is valid."""
-
-
-class AuditLogRepository(Protocol):
-    """Interface for storing moderation audit records."""
-
-    def save(self, record: ModerationRecord) -> None:
-        """Persist a moderation audit record."""
-
-
-class BasicCourtLocationVerifier:
-    """Checks that a court specifies a non-empty location."""
-
-    def verify_location(self, court: CourtSubmission) -> bool:
-        """Return True when a location string is present."""
-        return bool(court.location and court.location.strip())
-
-
-class BasicOwnershipProofVerifier:
-    """Checks that ownership proof is provided."""
-
-    def verify_ownership(self, court: CourtSubmission) -> bool:
-        """Return True when ownership proof is present."""
-        return bool(court.ownership_proof and court.ownership_proof.strip())
-
-
-class InMemoryAuditLogRepository:
-    """Simple in-memory audit log storage."""
+class UserAuthService:
+    """Black-box system interface stub for user registration and login."""
 
     def __init__(self) -> None:
-        self._records: list[ModerationRecord] = []
+        self._users: dict[str, str] = {}
+        self.logged_in_user: str | None = None
 
-    def save(self, record: ModerationRecord) -> None:
-        """Append a moderation record to the log."""
-        self._records.append(record)
-
-    def list_records(self) -> list[ModerationRecord]:
-        """Return a copy of all recorded moderation actions."""
-        return list(self._records)
-
-
-class CourtReviewPolicy(ABC):
-    """Abstract policy for deciding whether a court passes review."""
-
-    @abstractmethod
-    def can_approve(
+    def sign_up(
         self,
-        court: CourtSubmission,
-        location_verifier: CourtLocationVerifier,
-        ownership_verifier: OwnershipProofVerifier,
-    ) -> bool:
-        """Return True if the court meets approval criteria."""
-
-
-class StandardCourtReviewPolicy(CourtReviewPolicy):
-    """Requires both valid location and valid ownership proof."""
-
-    def can_approve(
-        self,
-        court: CourtSubmission,
-        location_verifier: CourtLocationVerifier,
-        ownership_verifier: OwnershipProofVerifier,
-    ) -> bool:
-        """Verify court location and ownership before approval."""
-        return location_verifier.verify_location(
-            court
-        ) and ownership_verifier.verify_ownership(court)
-
-
-class Admin:
-    """Platform administrator responsible for reviewing court submissions."""
-
-    def __init__(
-        self,
-        admin_id: str,
         email: str,
-        location_verifier: CourtLocationVerifier | None = None,
-        ownership_verifier: OwnershipProofVerifier | None = None,
-        review_policy: CourtReviewPolicy | None = None,
-        audit_repository: AuditLogRepository | None = None,
-        is_active: bool = True,
-    ) -> None:
-        self.admin_id = admin_id
-        self.email = email
-        self.is_active = is_active
-        self._location_verifier = location_verifier or BasicCourtLocationVerifier()
-        self._ownership_verifier = (
-            ownership_verifier or BasicOwnershipProofVerifier()
-        )
-        self._review_policy = review_policy or StandardCourtReviewPolicy()
-        self._audit_repository = audit_repository or InMemoryAuditLogRepository()
+        password: str,
+        verified: bool = True,
+    ) -> dict[str, object]:
+        """Register a new user or reject invalid/duplicate registrations."""
+        normalized_email = email.strip().lower()
+        if not normalized_email or not password:
+            raise ValueError("Email and password are required.")
+        if normalized_email in self._users:
+            return {
+                "status": "error",
+                "message": "account already exists",
+                "show_login_option": True,
+            }
+        if not verified:
+            return {
+                "status": "pending_verification",
+                "account_created": False,
+                "logged_in": False,
+            }
+        self._users[normalized_email] = password
+        self.logged_in_user = normalized_email
+        return {
+            "status": "created",
+            "account_created": True,
+            "logged_in": True,
+        }
 
-    def review_court(
-        self,
-        court: CourtSubmission,
-        approve: bool,
-        reason: str = "",
-    ) -> tuple[CourtSubmission, ModerationRecord]:
-        """Approve or reject a court submission and record the decision."""
-        if not self.is_active:
-            raise PermissionError("Inactive admin cannot perform moderation.")
 
-        approved = approve and self._review_policy.can_approve(
-            court,
-            self._location_verifier,
-            self._ownership_verifier,
+class TestAdminBlackBox(unittest.TestCase):
+    """Black-box test cases BB_1 through BB_8 tracing to user stories."""
+
+    def setUp(self) -> None:
+        """Create a fresh Admin instance and audit repository per test."""
+        self.audit_repo = InMemoryAuditLogRepository()
+        self.admin = Admin(
+            admin_id="ADM-01",
+            email="admin@sportica.app",
+            audit_repository=self.audit_repo,
         )
-        action = (
-            ModerationAction.APPROVE if approved else ModerationAction.REJECT
+
+    # --- RAMM-01: View available court times ---
+
+    def test_bb_1_ramm_01_ac1_multiple_available_slots(self) -> None:
+        """BB_1 [RAMM-01 AC1]: Valid partition with multiple available times."""
+        court = CourtSchedule(
+            court_id="CRT-101",
+            available_slots=["08:00", "10:00", "18:00"],
         )
-        updated_court = CourtSubmission(
-            court_id=court.court_id,
-            location=court.location,
-            ownership_proof=court.ownership_proof,
-            is_approved=approved,
+
+        self.assertEqual(court.view_available_times(), ["08:00", "10:00", "18:00"])
+
+    def test_bb_2_ramm_01_ac1_boundary_single_available_slot(self) -> None:
+        """BB_2 [RAMM-01 AC1]: Boundary case with exactly one available slot."""
+        court = CourtSchedule(court_id="CRT-101", available_slots=["20:00"])
+
+        self.assertEqual(court.view_available_times(), ["20:00"])
+
+    def test_bb_3_ramm_01_ac2_boundary_no_available_slots(self) -> None:
+        """BB_3 [RAMM-01 AC2]: Empty boundary displays 'no available times'."""
+        court = CourtSchedule(court_id="CRT-102", available_slots=[])
+
+        self.assertEqual(court.view_available_times(), "no available times")
+
+    # --- RAMM-02: Add court & Admin moderation ---
+
+    def test_bb_4_ramm_02_ac1_valid_court_approved_by_admin(self) -> None:
+        """BB_4 [RAMM-02 AC1]: Valid location and ownership proof approves court."""
+        submission = CourtSubmission(
+            court_id="CRT-201",
+            location="Erbil Sports Complex",
+            ownership_proof="title-deed-2026.pdf",
         )
-        record = ModerationRecord(
-            admin_id=self.admin_id,
-            court_id=court.court_id,
-            action=action,
-            reason=reason,
+
+        updated_court, record = self.admin.review_court(
+            submission,
+            approve=True,
+            reason="Verified location and ownership proof",
         )
-        self._audit_repository.save(record)
-        return updated_court, record
+
+        self.assertTrue(updated_court.is_approved)
+        self.assertEqual(record.action, ModerationAction.APPROVE)
+        self.assertEqual(len(self.audit_repo.list_records()), 1)
+
+    def test_bb_5_ramm_02_ac2_parameterised_missing_or_blank_fields(self) -> None:
+        """BB_5 [RAMM-02 AC2]: Parameterised invalid location/proof rejects court."""
+        invalid_cases = [
+            ("missing_proof", "Erbil Sports Complex", ""),
+            ("whitespace_proof", "Erbil Sports Complex", "   "),
+            ("missing_location", "", "title-deed-2026.pdf"),
+            ("whitespace_location", "   ", "title-deed-2026.pdf"),
+        ]
+
+        for case_name, location, proof in invalid_cases:
+            with self.subTest(case=case_name):
+                submission = CourtSubmission(
+                    court_id="CRT-202",
+                    location=location,
+                    ownership_proof=proof,
+                )
+                updated_court, record = self.admin.review_court(
+                    submission,
+                    approve=True,
+                    reason="Court was not added",
+                )
+                self.assertFalse(updated_court.is_approved)
+                self.assertEqual(record.action, ModerationAction.REJECT)
+
+    def test_bb_6_ramm_02_error_inactive_admin_raises_permission_error(self) -> None:
+        """BB_6 [RAMM-02 Error]: Inactive admin raises PermissionError on review."""
+        inactive_admin = Admin(
+            admin_id="ADM-02",
+            email="inactive@sportica.app",
+            is_active=False,
+        )
+        submission = CourtSubmission(
+            court_id="CRT-203",
+            location="Erbil Sports Complex",
+            ownership_proof="title-deed-2026.pdf",
+        )
+
+        with self.assertRaises(PermissionError):
+            inactive_admin.review_court(submission, approve=True)
+
+    # --- RAMM-05: Sign up and log in ---
+
+    def test_bb_7_ramm_05_ac1_valid_verified_signup_logs_in(self) -> None:
+        """BB_7 [RAMM-05 AC1]: Valid email/password with verification logs user in."""
+        auth = UserAuthService()
+
+        result = auth.sign_up(
+            email="player@sportica.app",
+            password="SecurePassword123!",
+            verified=True,
+        )
+
+        self.assertTrue(result["account_created"])
+        self.assertTrue(result["logged_in"])
+        self.assertEqual(auth.logged_in_user, "player@sportica.app")
+
+    def test_bb_8_ramm_05_ac2_and_error_duplicate_and_blank_input(self) -> None:
+        """BB_8 [RAMM-05 AC2 & Error]: Duplicate shows login option; blank raises."""
+        auth = UserAuthService()
+        auth.sign_up(
+            email="player@sportica.app",
+            password="SecurePassword123!",
+            verified=True,
+        )
+
+        duplicate = auth.sign_up(
+            email="PLAYER@sportica.app",
+            password="OtherPassword123!",
+            verified=True,
+        )
+        self.assertEqual(duplicate["message"], "account already exists")
+        self.assertTrue(duplicate["show_login_option"])
+
+        with self.assertRaises(ValueError):
+            auth.sign_up(email="   ", password="SecurePassword123!", verified=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
